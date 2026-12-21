@@ -81,7 +81,7 @@ https://github.com/cavanessgehrkeur4193-boop/shiny-funicular
 2. https://pcticket.hbww.org.cn/ — 湖北省博物馆个人预约页面，用作门票预约系统原型参考。
 3. https://www.hbww.org.cn/p/9085.html — 湖北省博物馆预约须知，用于分析真实门票预约流程。
 4. https://github.com/wsngit/python-web — 老师提供的 Python Web 教学仓库，参考 Django、FastAPI、Docker 和数据库示例。
-5. https://github.com/FG-DBX/warehouse — 同学 Django 项目，用作后端架构、模型、角色和测试组织的参考样例。
+
 
 ---
 
