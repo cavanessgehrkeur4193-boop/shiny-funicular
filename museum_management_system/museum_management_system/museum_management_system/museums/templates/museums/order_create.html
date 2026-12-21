@@ -1,0 +1,39 @@
+{% extends "museums/base.html" %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+<div class="card" style="max-width:520px;">
+  <form method="post" action="/orders/create/">
+    <div class="form-group">
+      <label for="hall">&#127978; Зал / 展厅</label>
+      <select id="hall" name="hall">
+        <option value="1">Зал древней цивилизации / 古代文明展厅</option>
+        <option value="2">Зал керамики / 陶瓷展厅</option>
+        <option value="3">Зал сокровищ / 珍宝馆</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="visit_date">&#128197; Дата посещения / 参观日期</label>
+      <input type="date" id="visit_date" name="visit_date">
+    </div>
+    <div class="form-group">
+      <label for="time_slot">&#128336; Время / 时间段</label>
+      <select id="time_slot" name="time_slot">
+        <option value="09:00-12:00">09:00&#8211;12:00</option>
+        <option value="12:00-15:00">12:00&#8211;15:00</option>
+        <option value="15:00-18:00">15:00&#8211;18:00</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="quantity">&#128100; Количество / 数量</label>
+      <input type="number" id="quantity" name="quantity" value="1" min="1">
+    </div>
+    <button type="submit" class="btn">&#128190; Отправить заказ / 提交订单</button>
+  </form>
+  <p class="note" style="margin-top:14px;">
+    Статус нового заказа — created / 已创建. Затем сотрудник музея подтверждает его. / 之后由博物馆员工确认。
+  </p>
+</div>
+{% endblock %}
