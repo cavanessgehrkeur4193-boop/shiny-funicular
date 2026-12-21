@@ -1,15 +1,28 @@
-# Step 2 Django Project / 第二步 Django 项目
+# Система управления историческим музеем / 历史博物馆管理系统
 
 **Студент / 学生:** Сяо Ханьжуй  
-**Репозиторий / 仓库:** https://github.com/cavanessgehrkeur4193-boop/shiny-funicular
+**Репозиторий / 仓库:** https://github.com/cavanessgehrkeur4193-boop/shiny-funicular  
+**Стек / 技术栈:** Android-клиент + Django-бэкенд, Python 3.13, Django 6.1.1, SQLite  
+**客户端 / 客户端:** Android (Java/Kotlin) + WebView-карта
+
+---
 
 ## 1. Что сделано / 已做内容
 
 **Русский:**  
-На втором этапе я создал Django-проект для приложения «Система управления историческим музеем». В проекте есть адреса страниц, описание страниц и прототипы view. Это учебная версия: страницы показывают структуру будущего приложения, но не реализуют реальную оплату и не подключают настоящую базу данных.
+Я делаю учебный проект «Система управления историческим музеем». Клиент — Android-приложение, серверная часть — Django. На втором шаге я создал Django-проект, адреса и описания страниц, прототипы view. На третьем шаге я описал данные приложения пятью моделями, связал их, зарегистрировал в админке и применил миграции. Это учебная версия: страницы показывают структуру будущего приложения, реальная оплата пока не реализована.
 
 **中文:**  
-第二步我创建了历史博物馆管理系统的 Django 项目。项目里有页面地址、页面说明和 view 原型。这是课程设计版本，页面用来展示未来应用的结构，暂不做真实支付，也不接入复杂数据库逻辑。
+我在做课程设计项目「历史博物馆管理系统」。客户端是 Android，服务端是 Django。第二步我建了 Django 项目、页面地址和说明、view 原型。第三步我用五个模型描述了应用数据，写好它们的关系、注册到后台并完成迁移。这是课程版本，页面用来展示未来应用的结构，暂不做真实支付。
+
+Подробные отчёты по шагам лежат в папке `docs/`:  
+各步骤的详细说明放在 `docs/` 目录里：
+
+- `docs/01_theme_and_subject_area.md` — тема и предметная область / 主题与领域
+- `docs/02_application_page_description.md` — адреса и прототипы страниц / 页面地址与原型
+- `docs/03_application_model.md` — модели приложения / 应用模型
+
+---
 
 ## 2. Запуск / 运行方式
 
@@ -40,6 +53,7 @@ python manage.py runserver
 ```bash
 py -3.9 -m pip install -r requirements_py39.txt
 py -3.9 manage.py migrate
+py -3.9 manage.py check
 py -3.9 manage.py runserver
 ```
 
@@ -47,7 +61,10 @@ py -3.9 manage.py runserver
 
 ```text
 http://127.0.0.1:8000/
+http://127.0.0.1:8000/admin/
 ```
+
+---
 
 ## 3. Основные страницы / 主要页面
 
@@ -71,7 +88,27 @@ http://127.0.0.1:8000/
 | `/management/users/` | Пользователи и роли / 用户与角色 |
 | `/management/stats/` | Статистика / 统计页 |
 
-## 4. Структура проекта / 项目结构
+---
+
+## 4. Структура базы данных / 数据库结构
+
+**Русский:**  
+В приложении `museums` пять моделей. Ниже — их назначение. Схема связей и описание полей есть в `docs/03_application_model.md`.
+
+**中文:**  
+`museums` 应用里有五个模型，下面是它们的用途。关系图和字段说明见 `docs/03_application_model.md`。
+
+| Модель / 模型 | Назначение / 用途 |
+|---|---|
+| `UserProfile` | Роль пользователя: посетитель, сотрудник музея, администратор / 用户角色：游客、博物馆员工、管理员 |
+| `Hall` | Зал музея с координатами на карте / 带地图坐标的展厅 |
+| `Exhibit` | Экспонат зала с аудиогидом / 带语音导览的展品 |
+| `Order` | Заказ на посещение, статусы `created`/`confirmed`/`cancelled` / 参观订单，三种状态 |
+| `MapMarker` | Аватар и подпись на наклонной карте 47° / 47° 倾斜地图上的头像和标牌 |
+
+---
+
+## 5. Структура проекта / 项目结构
 
 ```text
 museum_management_system/
@@ -79,6 +116,7 @@ museum_management_system/
 ├── requirements.txt
 ├── requirements_py39.txt
 ├── requirements_py311.txt
+├── .gitignore
 ├── museum/
 │   ├── settings.py
 │   ├── urls.py
@@ -88,22 +126,44 @@ museum_management_system/
 │   ├── apps.py
 │   ├── views.py
 │   ├── urls.py
+│   ├── models.py
+│   ├── admin.py
+│   ├── migrations/
+│   │   ├── __init__.py
+│   │   └── 0001_initial.py
 │   └── templates/museums/
 │       ├── base.html
 │       ├── prototype.html
 │       └── map.html
 └── docs/
-    └── 02_application_page_description.md
+    ├── 01_theme_and_subject_area.md
+    ├── 02_application_page_description.md
+    └── 03_application_model.md
 ```
 
-## 5. Загрузка в Git / 上传到 Git
+---
+
+## 6. Проверка / 检查
+
+```bash
+py -3.9 manage.py check
+py -3.9 manage.py makemigrations museums
+py -3.9 manage.py migrate
+```
+
+Ожидаемый результат: `System check identified no issues (0 silenced)` и `Applying museums.0001_initial... OK`.  
+预期结果：`System check identified no issues (0 silenced)` 和 `Applying museums.0001_initial... OK`。
+
+---
+
+## 7. Загрузка в Git / 上传到 Git
 
 ```bash
 git clone https://github.com/cavanessgehrkeur4193-boop/shiny-funicular.git
 cd shiny-funicular
-# Скопируйте contents of museum_management_system into this repository
-# 把 museum_management_system 里的内容复制到这个仓库中
+# Скопируйте содержимое museum_management_system в корень репозитория
+# 把 museum_management_system 里的内容复制到仓库根目录
 git add .
-git commit -m "Add Django museum management system project"
+git commit -m "Add Django museum management system: models and migrations"
 git push origin main
 ```
