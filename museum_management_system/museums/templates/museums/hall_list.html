@@ -1,0 +1,27 @@
+{% extends "museums/base.html" %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+<div class="grid">
+  <div class="card">
+    <h3>&#127978; Зал древней цивилизации / 古代文明展厅</h3>
+    <p>Этаж 1 / 楼层 1 &#183; Экспонаты: бронза, нефрит / 展品：青铜器、玉器</p>
+    <p class="badge badge-ok">Открыт / 开放中</p>
+    <p><a href="/halls/1/">Подробнее / 详情</a></p>
+  </div>
+  <div class="card">
+    <h3>&#127980; Зал керамики / 陶瓷展厅</h3>
+    <p>Этаж 2 / 楼层 2 &#183; Древняя керамика / 古代陶瓷</p>
+    <p class="badge badge-ok">Открыт / 开放中</p>
+    <p><a href="/halls/2/">Подробнее / 详情</a></p>
+  </div>
+  <div class="card">
+    <h3>&#127881; Зал сокровищ / 珍宝馆</h3>
+    <p>Этаж 2 / 楼层 2 &#183; Золотые и серебряные изделия / 金银器物</p>
+    <p class="badge badge-warn">Временно закрыт / 暂时关闭</p>
+    <p><a href="/halls/3/">Подробнее / 详情</a></p>
+  </div>
+</div>
+{% endblock %}

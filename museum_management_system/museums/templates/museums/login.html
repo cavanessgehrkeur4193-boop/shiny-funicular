@@ -1,0 +1,30 @@
+{% extends "museums/base.html" %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+<div class="card" style="max-width:420px;">
+  <form method="post" action="{% url 'login' %}">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="form-group">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<p class="note">{{ field.help_text }}</p>{% endif %}
+      {% for error in field.errors %}<p style="color:#c0392b;">{{ error }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+    {% for error in form.non_field_errors %}<p style="color:#c0392b;">{{ error }}</p>{% endfor %}
+    <button type="submit" class="btn">&#128275; Войти / 登录</button>
+  </form>
+  <p class="note" style="margin-top:14px;">
+    Нет аккаунта? <a href="{% url 'register' %}">Зарегистрироваться / 注册</a>
+    / 没有账号？<a href="{% url 'register' %}">去注册</a>
+  </p>
+  <p class="note">
+    Роль пользователя задаётся при регистрации и определяет доступные страницы.
+    / 角色在注册时指定，决定用户能访问哪些页面。
+  </p>
+</div>
+{% endblock %}

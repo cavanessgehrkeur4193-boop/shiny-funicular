@@ -1,0 +1,18 @@
+{% extends "museums/management_base.html" %}
+
+{% block management_content %}
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+<table>
+  <tr>
+    <th>&#127978; Зал / 展厅</th><th>&#128100; Аватар / 头像</th><th>X</th><th>Y</th><th>&#9881; / 操作</th>
+  </tr>
+  <tr><td>Зал древней цивилизации / 古代文明展厅</td><td>avatar-1.png</td><td>21</td><td>20</td><td><a href="#">Изменить / 修改</a></td></tr>
+  <tr><td>Зал керамики / 陶瓷展厅</td><td>avatar-2.png</td><td>55</td><td>30</td><td><a href="#">Изменить / 修改</a></td></tr>
+  <tr><td>Центр / 中庭</td><td>avatar-3.png</td><td>50</td><td>60</td><td><a href="#">Изменить / 修改</a></td></tr>
+</table>
+
+<h2>Положение на карте / 地图位置</h2>
+<p class="note">Координаты X и Y задают положение вертикальной таблички на карте с наклоном 47&deg;. / X 和 Y 坐标决定标牌在 47 度倾斜地图上的位置。</p>
+{% endblock %}
