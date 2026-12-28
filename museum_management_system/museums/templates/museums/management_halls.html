@@ -1,0 +1,69 @@
+{% extends "museums/management_base.html" %}
+
+{% block management_content %}
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+<p>
+  <span class="badge {% if hall_count >= hall_limit %}badge-warn{% else %}badge-ok{% endif %}">
+    {{ hall_count }} / {{ hall_limit }}
+  </span>
+  <span class="note">Залов создано / 已创建展厅数（лимит / 上限 {{ hall_limit }}）</span>
+</p>
+
+{% if form.non_field_errors %}
+  {% for error in form.non_field_errors %}
+    <p style="color:#c0392b;">{{ error }}</p>
+  {% endfor %}
+{% endif %}
+
+<table>
+  <tr>
+    <th>Код / 编号</th><th>Название / 名称</th><th>Этаж / 楼层</th>
+    <th>Карта / 地图</th><th>Статус / 状态</th>
+  </tr>
+  {% for hall in halls %}
+  <tr>
+    <td>{{ hall.code }}</td>
+    <td>{{ hall.name }}</td>
+    <td>{{ hall.floor|default:"—" }}</td>
+    <td>{{ hall.map_x }}, {{ hall.map_y }}</td>
+    <td>
+      {% if hall.is_active %}
+        <span class="badge badge-ok">Открыт / 开放</span>
+      {% else %}
+        <span class="badge badge-warn">Закрыт / 关闭</span>
+      {% endif %}
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="5">Пока нет залов / 暂无展厅</td></tr>
+  {% endfor %}
+</table>
+
+{% if hall_count >= hall_limit %}
+  <div class="card">
+    <h3>&#128275; Лимит достигнут / 已达上限</h3>
+    <p class="note">
+      Создано {{ hall_count }} из {{ hall_limit }} залов. Новые залы добавить нельзя.
+      / 已创建 {{ hall_count }} / {{ hall_limit }} 个展厅，无法继续新增。
+    </p>
+  </div>
+{% else %}
+  <h2>+ Новый зал / 新增展厅</h2>
+  <div class="card" style="max-width:520px;">
+    <form method="post" action="{% url 'management_halls' %}">
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="form-group">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<p class="note">{{ field.help_text }}</p>{% endif %}
+        {% for error in field.errors %}<p style="color:#c0392b;">{{ error }}</p>{% endfor %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn">&#128190; Создать зал / 创建展厅</button>
+    </form>
+  </div>
+{% endif %}
+{% endblock %}

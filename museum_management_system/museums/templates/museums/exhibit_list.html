@@ -1,0 +1,94 @@
+{% extends "museums/base.html" %}
+
+{% block content %}
+<style>
+  .ex-head, .ex-row {
+    display: grid;
+    grid-template-columns: 44px 0.8fr 1.5fr 1.3fr 1fr 2fr 0.7fr 96px;
+    gap: 6px;
+    align-items: center;
+    padding: 8px 6px;
+  }
+  .ex-head { background: #e8f1fb; color: #1f4e78; font-weight: bold; border: 1px solid #dce7f3; font-size: 13px; }
+  .ex-row { border: 1px solid #dce7f3; border-top: none; }
+  .ex-row input[type=text], .ex-row select { width: 100%; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 13px; }
+</style>
+
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+{% if error %}<p style="color:#c0392b;">{{ error }}</p>{% endif %}
+
+<h2>&#127896; Экспонаты музея / 藏品内容</h2>
+<div class="grid">
+  {% for e in exhibits %}
+  <div class="card">
+    <h3>&#127896; {{ e.name }}</h3>
+    <p>&#127978; {{ e.hall.name }}</p>
+    <p>{{ e.dynasty|default:"—" }}</p>
+    <p><a href="/exhibits/{{ e.id }}/">Подробнее / 详情</a></p>
+  </div>
+  {% empty %}
+  <div class="card">Пока нет экспонатов / 暂无展品</div>
+  {% endfor %}
+</div>
+
+{% if is_staff %}
+<h2 style="margin-top:26px;">&#9998; Редактирование экспонатов / 藏品修改列表</h2>
+<p class="note">Измените поля в строке и нажмите &#128190; / 直接在行内修改后点 &#128190; 保存。</p>
+<div style="overflow-x:auto;">
+<div class="ex-head">
+  <div>ID</div><div>Код / 编号</div><div>Название / 名称</div>
+  <div>Зал / 展厅</div><div>Династия / 朝代</div><div>Описание / 介绍</div>
+  <div style="text-align:center;">Опубликован / 发布</div><div></div>
+</div>
+{% for e in exhibits %}
+<form class="ex-row" method="post" action="{% url 'exhibit_list' %}" autocomplete="off" style="min-width:1040px;">
+  {% csrf_token %}
+  <input type="hidden" name="exhibit_id" value="{{ e.id }}">
+  <div>{{ e.id }}</div>
+  <div><input type="text" name="code" value="{{ e.code }}"></div>
+  <div><input type="text" name="name" value="{{ e.name }}"></div>
+  <div>
+    <select name="hall">
+      {% for h in halls %}
+      <option value="{{ h.id }}" {% if e.hall_id == h.id %}selected{% endif %}>{{ h.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div><input type="text" name="dynasty" value="{{ e.dynasty }}"></div>
+  <div><input type="text" name="description" value="{{ e.description }}"></div>
+  <div style="text-align:center;"><input type="checkbox" name="is_published" {% if e.is_published %}checked{% endif %}></div>
+  <div style="display:flex;gap:4px;">
+    <button type="submit" name="action" value="edit_exhibit_row" class="btn btn-light" style="padding:4px 8px;">&#128190;</button>
+    <button type="submit" name="action" value="delete_exhibit_row" class="btn btn-light" style="padding:4px 8px;color:#c0392b;">&#128465;</button>
+  </div>
+</form>
+{% empty %}
+<div class="ex-row"><div colspan="8">Пока нет экспонатов / 暂无展品</div></div>
+{% endfor %}
+</div>
+
+<h2 style="margin-top:26px;">+ Новый экспонат / 新增展品</h2>
+<div class="card" style="max-width:560px;">
+  <form method="post" action="{% url 'exhibit_list' %}" autocomplete="off">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_exhibit_row">
+    <div class="form-group"><label>Код / 编号</label><input type="text" name="code"></div>
+    <div class="form-group"><label>Название / 名称</label><input type="text" name="name"></div>
+    <div class="form-group">
+      <label>Зал / 展厅</label>
+      <select name="hall">
+        {% for h in halls %}
+        <option value="{{ h.id }}">{{ h.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group"><label>Династия / 朝代</label><input type="text" name="dynasty"></div>
+    <div class="form-group"><label>Описание / 介绍</label><input type="text" name="description"></div>
+    <div class="form-group"><label><input type="checkbox" name="is_published" checked> Опубликован / 发布</label></div>
+    <button type="submit" class="btn">&#128190; Создать экспонат / 新增展品</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

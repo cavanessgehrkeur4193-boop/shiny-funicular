@@ -1,0 +1,94 @@
+{% extends "museums/base.html" %}
+
+{% block content %}
+<style>
+  .acct-wrap { overflow-x: auto; }
+  .acct-head, .acct-row {
+    display: grid;
+    grid-template-columns: 44px 1.1fr 1.1fr 1.5fr 1.35fr 1.05fr 0.65fr 56px;
+    min-width: 980px;
+    gap: 6px;
+    align-items: center;
+    padding: 8px 6px;
+  }
+  .acct-head { background: #e8f1fb; color: #1f4e78; font-weight: bold; border: 1px solid #dce7f3; font-size: 13px; }
+  .acct-row { border: 1px solid #dce7f3; border-top: none; }
+  .acct-row input[type=text], .acct-row select {
+    width: 100%; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 13px;
+  }
+</style>
+
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+{% if error %}<p style="color:#c0392b;">{{ error }}</p>{% endif %}
+
+<h2>&#128101; Аккаунты / 账号列表</h2>
+<p class="note">Измените нужные поля в строке и нажмите &#128190; / 直接在行内修改字段后点 &#128190; 保存（密码留空表示不修改）。</p>
+
+<div class="card" style="margin-bottom:16px;">
+  <p style="margin:0 0 6px;"><b>Пароль / Password</b></p>
+  <p class="note" style="margin:4px 0;">
+    RU: Пароль должен содержать не менее 8 символов. Оставьте поле пароля пустым, чтобы сохранить текущий пароль. Если указано «—», введите новый пароль. Пароли показываются открыто только для учебной демонстрации.
+  </p>
+  <p class="note" style="margin:4px 0;">
+    EN: The password must be at least 8 characters long. Leave the password field blank to keep the current password. If «—» is shown, enter a new password. Passwords are displayed in plain text for course demonstration only.
+  </p>
+</div>
+
+<div class="acct-wrap">
+<div class="acct-head">
+  <div>ID</div>
+  <div>Имя / 用户名</div>
+  <div>Пароль / 密码</div>
+  <div>Роль / 角色</div>
+  <div>Эл. почта / 邮箱</div>
+  <div>Телефон / 电话</div>
+  <div style="text-align:center;">Активен / 启用</div>
+  <div></div>
+</div>
+
+{% for u in users %}
+<form class="acct-row" method="post" action="{% url 'admin_accounts' %}" autocomplete="off">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="edit_row">
+  <input type="hidden" name="user_id" value="{{ u.id }}">
+  <div>{{ u.id }}</div>
+  <div><input type="text" name="username" value="{{ u.username }}"></div>
+  <div><input type="text" name="password" value="{{ u.profile.plain_password|default:'' }}" placeholder="— / не записан (not recorded)"></div>
+  <div>
+    <select name="role">
+      <option value="visitor" {% if u.profile.role == 'visitor' %}selected{% endif %}>Посетитель / 游客</option>
+      <option value="staff" {% if u.profile.role == 'staff' %}selected{% endif %}>Сотрудник музея / 博物馆员工</option>
+      <option value="admin" {% if u.profile.role == 'admin' %}selected{% endif %}>Администратор / 管理员</option>
+    </select>
+  </div>
+  <div><input type="text" name="email" value="{{ u.email|default:'' }}"></div>
+  <div><input type="text" name="phone" value="{{ u.profile.phone|default:'' }}"></div>
+  <div style="text-align:center;"><input type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %}></div>
+  <div><button type="submit" class="btn btn-light" style="padding:4px 8px;">&#128190;</button></div>
+</form>
+{% empty %}
+<div class="acct-row"><div colspan="8">Нет аккаунтов / 暂无账号</div></div>
+{% endfor %}
+</div>
+
+<h2>+ Новый аккаунт / 新增账号</h2>
+<div class="card" style="max-width:520px;">
+  <form method="post" action="{% url 'admin_accounts' %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    {% for error in create_form.non_field_errors %}<p style="color:#c0392b;">{{ error }}</p>{% endfor %}
+    {% for field in create_form %}
+    <div class="form-group">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.name == 'password1' %}<p class="note">RU: Не менее 8 символов. / EN: At least 8 characters.</p>{% endif %}
+      {% if field.help_text %}<p class="note">{{ field.help_text }}</p>{% endif %}
+      {% for error in field.errors %}<p style="color:#c0392b;">{{ error }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn">&#128190; Создать аккаунт / 创建账号</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends "museums/management_base.html" %}
+
+{% block management_content %}
+<style>
+  .order-review-table { width: 100%; min-width: 980px; border-collapse: collapse; font-size: 13px; }
+  .order-review-table th, .order-review-table td { border: 1px solid #dce7f3; padding: 8px; vertical-align: top; }
+  .order-review-table th { background: #e8f1fb; color: #1f4e78; text-align: left; white-space: nowrap; }
+  .order-review-table select, .order-review-table input[type=text] {
+    width: 100%; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px;
+    box-sizing: border-box;
+  }
+  .order-reason-box { min-width: 210px; }
+  .filter-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .filter-links a { padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 14px; text-decoration: none; font-size: 12px; }
+  .filter-links a.active { background: #1f4e78; color: #fff; border-color: #1f4e78; }
+</style>
+
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+{% if error %}<p style="color:#c0392b;">{{ error }}</p>{% endif %}
+
+<div class="filter-links">
+  <a href="{% url 'management_orders' %}" class="{% if not status_filter %}active{% endif %}">Все / 全部 ({{ counts.created|add:counts.confirmed|add:counts.rejected|add:counts.cancelled }})</a>
+  {% for item in status_filters %}
+  <a href="?status={{ item.code }}" class="{% if status_filter == item.code %}active{% endif %}">{{ item.label }} ({{ item.count }})</a>
+  {% endfor %}
+</div>
+
+<div style="overflow-x:auto;">
+<table class="order-review-table">
+  <thead>
+    <tr>
+      <th>&#8470; / 订单号</th>
+      <th>Пользователь / 账号</th>
+      <th>&#127978; Зал / 展厅</th>
+      <th>&#128197; Дата и время / 日期时间</th>
+      <th>&#128203; Статус / 状态</th>
+      <th>&#128221; Причина / 退回理由</th>
+      <th>&#9881; Решение / 审核操作</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for o in orders %}
+    <tr>
+      <td>#{{ o.id }}</td>
+      <td><b>{{ o.user.username }}</b>{% if o.exhibition %}<br><span class="note">{{ o.exhibition.name }}</span>{% endif %}{% if o.ticket %}<br><span class="note">{{ o.ticket.name }}</span>{% endif %}</td>
+      <td>{{ o.hall.name }}</td>
+      <td>{{ o.visit_date }}<br>{{ o.time_slot }}<br>&#128100; &times;{{ o.quantity }} ({{ o.ticket_type }})</td>
+      <td>
+        {% if o.status == "confirmed" %}<span class="badge badge-ok">confirmed / 已通过</span>
+        {% elif o.status == "rejected" %}<span class="badge badge-warn">rejected / 已退回</span>
+        {% elif o.status == "cancelled" %}<span class="badge badge-warn">cancelled / 已取消</span>
+        {% else %}<span class="badge">created / 待审核</span>{% endif %}
+      </td>
+      <td class="order-reason-box">
+        {% if o.reject_reason %}{{ o.reject_reason }}{% else %}—{% endif %}
+      </td>
+      <td>
+        {% if o.status != "cancelled" %}
+        <form method="post" action="{% url 'management_orders' %}" autocomplete="off" style="min-width:250px;">
+          {% csrf_token %}
+          <input type="hidden" name="order_id" value="{{ o.id }}">
+          <div class="order-reason-box" style="margin-bottom:6px;">
+            <select name="reason_preset" aria-label="Причина возврата / 退回理由">
+              <option value="">Выберите причину / 选择退回理由</option>
+              {% for reason in reject_presets %}
+              <option value="{{ reason }}">{{ reason }}</option>
+              {% endfor %}
+              <option value="{{ reject_other }}">{{ reject_other }}</option>
+            </select>
+            <input type="text" name="reason_custom" placeholder="Свой текст / 自定义理由" style="margin-top:4px;">
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="submit" name="action" value="approve" class="btn" style="padding:4px 8px;">&#10003; Подтвердить / 通过</button>
+            <button type="submit" name="action" value="reject" class="btn btn-light" style="padding:4px 8px;color:#c0392b;">&#8630; Вернуть / 退回</button>
+          </div>
+        </form>
+        {% else %}
+        <span class="note">Отменён пользователем / 用户已取消</span>
+        {% endif %}
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7">Заказов пока нет / 暂无订单</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2 style="margin-top:22px;">Правила обработки / 审核说明</h2>
+<p class="note">
+  Подтверждение переводит заказ в confirmed / 通过后将订单设为 confirmed。<br>
+  Возврат переводит заказ в rejected и сохраняет причину (например: «Продажи закончились / 已售完» или «Зал на техническом обслуживании / 展厅维护中»); пользователь видит причину в «Мои заказы» и в мобильном приложении.
+  / 退回后状态变为 rejected 并记录理由（如「已售完」「展厅维护中」），账号所有者可在「我的订单」和手机端看到理由。
+</p>
+{% endblock %}

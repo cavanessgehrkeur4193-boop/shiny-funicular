@@ -1,0 +1,45 @@
+{% extends "museums/base.html" %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+{% if error %}<p style="color:#c0392b;">{{ error }}</p>{% endif %}
+
+<div class="card" style="max-width:520px;">
+  <form method="post" action="{% url 'order_create' %}" autocomplete="off">
+    {% csrf_token %}
+    <div class="form-group">
+      <label for="hall">&#127978; Зал / 展厅</label>
+      <select id="hall" name="hall" required>
+        {% for h in halls %}
+        <option value="{{ h.id }}">{{ h.name }}</option>
+        {% empty %}
+        <option value="">Нет открытых залов / 暂无开放展厅</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="visit_date">&#128197; Дата посещения / 参观日期</label>
+      <input type="date" id="visit_date" name="visit_date" value="{{ today }}" min="{{ today }}" required>
+    </div>
+    <div class="form-group">
+      <label for="time_slot">&#128336; Время / 时间段</label>
+      <select id="time_slot" name="time_slot" required>
+        {% for slot in time_slots %}
+        <option value="{{ slot }}">{{ slot }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="quantity">&#128100; Количество / 数量</label>
+      <input type="number" id="quantity" name="quantity" value="1" min="1" max="20" required>
+    </div>
+    <button type="submit" class="btn">&#128190; Отправить заказ / 提交订单</button>
+  </form>
+  <p class="note" style="margin-top:14px;">
+    Статус нового заказа — created / 已创建. Сотрудник музея подтверждает заказ или возвращает его с причиной.
+    / 新订单状态为 created，博物馆员工会通过或退回并给出理由。
+  </p>
+</div>
+{% endblock %}

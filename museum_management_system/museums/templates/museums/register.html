@@ -1,0 +1,25 @@
+{% extends "museums/base.html" %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+<div class="card" style="max-width:460px;">
+  <form method="post" action="{% url 'register' %}">
+    {% csrf_token %}
+    {% for field in form %}
+    <div class="form-group">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<p class="note">{{ field.help_text }}</p>{% endif %}
+      {% for error in field.errors %}<p style="color:#c0392b;">{{ error }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn">&#128220; Зарегистрироваться / 注册</button>
+  </form>
+  <p class="note" style="margin-top:14px;">
+    Уже есть аккаунт? <a href="{% url 'login' %}">Войти / 登录</a>
+    / 已有账号？<a href="{% url 'login' %}">去登录</a>
+  </p>
+</div>
+{% endblock %}
