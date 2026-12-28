@@ -1,0 +1,32 @@
+{% extends "museums/base.html" %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+<h2>О зале / 展厅介绍</h2>
+<div class="card">
+  <p><b>Название / 名称:</b> {{ hall.name }}</p>
+  <p><b>Код / 编号:</b> {{ hall.code }}</p>
+  <p><b>Этаж / 楼层:</b> {{ hall.floor|default:"—" }}</p>
+  <p><b>Описание / 描述:</b> {{ hall.description|default:"—" }}</p>
+  <p class="badge {% if hall.is_active %}badge-ok{% else %}badge-warn{% endif %}">
+    {% if hall.is_active %}Открыт / 开放中{% else %}Закрыт / 关闭{% endif %}
+  </p>
+</div>
+
+<h2>Экспонаты зала / 本展厅展品</h2>
+<div class="grid">
+  {% for e in exhibits %}
+  <div class="card">
+    <h3>&#127896; {{ e.name }}</h3>
+    <p>{{ e.dynasty|default:"—" }}</p>
+    <p><a href="/exhibits/{{ e.id }}/">Подробнее / 详情</a></p>
+  </div>
+  {% empty %}
+  <div class="card">Пока нет экспонатов / 暂无展品</div>
+  {% endfor %}
+</div>
+
+<p style="margin-top:18px;"><a class="btn btn-light" href="/map/">&#128506; Найти на карте / 在地图上查看</a></p>
+{% endblock %}

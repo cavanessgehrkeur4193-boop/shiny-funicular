@@ -1,0 +1,90 @@
+{% extends "museums/base.html" %}
+
+{% block content %}
+<style>
+  .hall-head, .hall-row {
+    display: grid;
+    grid-template-columns: 44px 0.8fr 1.4fr 1fr 2fr 0.7fr 0.7fr 0.7fr 96px;
+    gap: 6px;
+    align-items: center;
+    padding: 8px 6px;
+  }
+  .hall-head { background: #e8f1fb; color: #1f4e78; font-weight: bold; border: 1px solid #dce7f3; font-size: 13px; }
+  .hall-row { border: 1px solid #dce7f3; border-top: none; }
+  .hall-row input[type=text] { width: 100%; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 13px; }
+</style>
+
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+{% if error %}<p style="color:#c0392b;">{{ error }}</p>{% endif %}
+
+<h2>&#127978; Залы музея / 展厅内容</h2>
+<div class="grid">
+  {% for h in halls %}
+  <div class="card">
+    <h3>&#127978; {{ h.name }}</h3>
+    <p>{{ h.floor|default:"—" }}</p>
+    <p>{{ h.description|default:"" }}</p>
+    <p class="badge {% if h.is_active %}badge-ok{% else %}badge-warn{% endif %}">
+      {% if h.is_active %}Открыт / 开放中{% else %}Закрыт / 关闭{% endif %}
+    </p>
+    <p><a href="/halls/{{ h.id }}/">Подробнее / 详情</a></p>
+  </div>
+  {% empty %}
+  <div class="card">Пока нет залов / 暂无展厅</div>
+  {% endfor %}
+</div>
+
+{% if is_staff %}
+<h2 style="margin-top:26px;">&#9998; Редактирование залов / 展厅修改列表</h2>
+<p class="note">Измените поля в строке и нажмите &#128190; / 直接在行内修改后点 &#128190; 保存。</p>
+<div style="overflow-x:auto;">
+<div class="hall-head">
+  <div>ID</div><div>Код / 编号</div><div>Название / 名称</div>
+  <div>Этаж / 楼层</div><div>Описание / 描述</div>
+  <div>X</div><div>Y</div><div style="text-align:center;">Открыт / 开放</div><div></div>
+</div>
+{% for h in halls %}
+<form class="hall-row" method="post" action="{% url 'hall_list' %}" autocomplete="off" style="min-width:1040px;">
+  {% csrf_token %}
+  <input type="hidden" name="hall_id" value="{{ h.id }}">
+  <div>{{ h.id }}</div>
+  <div><input type="text" name="code" value="{{ h.code }}"></div>
+  <div><input type="text" name="name" value="{{ h.name }}"></div>
+  <div><input type="text" name="floor" value="{{ h.floor }}"></div>
+  <div><input type="text" name="description" value="{{ h.description }}"></div>
+  <div><input type="text" name="map_x" value="{{ h.map_x }}" style="width:52px;"></div>
+  <div><input type="text" name="map_y" value="{{ h.map_y }}" style="width:52px;"></div>
+  <div style="text-align:center;"><input type="checkbox" name="is_active" {% if h.is_active %}checked{% endif %}></div>
+  <div style="display:flex;gap:4px;">
+    <button type="submit" name="action" value="edit_hall_row" class="btn btn-light" style="padding:4px 8px;">&#128190;</button>
+    <button type="submit" name="action" value="delete_hall_row" class="btn btn-light" style="padding:4px 8px;color:#c0392b;">&#128465;</button>
+  </div>
+</form>
+{% empty %}
+<div class="hall-row"><div colspan="9">Пока нет залов / 暂无展厅</div></div>
+{% endfor %}
+</div>
+
+<h2 style="margin-top:26px;">+ Новый зал / 新增展厅</h2>
+<p class="note">Создано {{ halls|length }} из {{ hall_limit }} / 已创建 {{ halls|length }} / {{ hall_limit }}</p>
+<div class="card" style="max-width:560px;">
+  <form method="post" action="{% url 'hall_list' %}" autocomplete="off">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_hall_row">
+    <div class="form-group"><label>Код / 编号</label><input type="text" name="code"></div>
+    <div class="form-group"><label>Название / 名称</label><input type="text" name="name"></div>
+    <div class="form-group"><label>Этаж / 楼层</label><input type="text" name="floor"></div>
+    <div class="form-group"><label>Описание / 描述</label><input type="text" name="description"></div>
+    <div class="form-group">
+      <label>X / Y</label>
+      <input type="text" name="map_x" value="50" style="max-width:90px;display:inline-block;">
+      <input type="text" name="map_y" value="50" style="max-width:90px;display:inline-block;">
+    </div>
+    <div class="form-group"><label><input type="checkbox" name="is_active" checked> Открыт / 开放</label></div>
+    <button type="submit" class="btn">&#128190; Создать зал / 新增展厅</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

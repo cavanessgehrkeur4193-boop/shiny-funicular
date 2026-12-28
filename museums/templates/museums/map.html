@@ -1,0 +1,421 @@
+{% extends "museums/base.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+  .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .map-layout { grid-template-columns: 1fr; } }
+  #viewport { position: relative; width: 100%; height: min(68vh, 580px); overflow: hidden;
+              background: radial-gradient(ellipse at 50% 40%, #e6eef8 0%, #cfdcec 70%);
+              border: 1px solid #b7c9df; border-radius: 14px;
+              perspective: 1400px; perspective-origin: 50% 50%; touch-action: none; cursor: grab; }
+  #viewport.grabbing { cursor: grabbing; }
+  #viewport.drop-ready { outline: 3px dashed #2e7d6b; outline-offset: -6px; }
+  #world { position: absolute; left: 50%; top: 50%; width: 1000px; height: 700px;
+           margin-left: -500px; margin-top: -350px; transform-style: preserve-3d;
+           transform-origin: 50% 50%; will-change: transform; }
+  #mapImg { width: 100%; height: 100%; display: block; border-radius: 6px;
+            box-shadow: 0 24px 46px rgba(31,78,120,.22); -webkit-user-drag: none; }
+  #routeLayer { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+                pointer-events: none; overflow: visible; }
+  .route-line { fill: none; stroke: #d97706; stroke-width: 4; stroke-linecap: round;
+                stroke-linejoin: round; stroke-dasharray: 10 8; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  .route-dot { fill: #fff; stroke: #d97706; stroke-width: 3; }
+  .route-num { fill: #92400e; font-size: 15px; font-weight: bold; text-anchor: middle; dominant-baseline: central; }
+  .anchor { position: absolute; width: 0; height: 0; transform-style: preserve-3d; }
+  .ground { position: absolute; left: -22px; top: -8px; width: 44px; height: 16px; border-radius: 50%;
+            background: radial-gradient(ellipse, rgba(0,0,0,.45), rgba(0,0,0,0) 70%); pointer-events: none; }
+  .billboard { position: absolute; left: 0; bottom: 0; transform-origin: bottom center;
+               transform-style: preserve-3d; cursor: pointer; }
+  .billboard.staff { cursor: move; }
+  .pole { position: absolute; left: -2px; bottom: 0; width: 4px; height: 30px;
+          background: linear-gradient(90deg,#7b8798,#eef3fa 45%,#66717f); border-radius: 2px; }
+  .plate { position: absolute; left: -34px; bottom: 28px; width: 68px; text-align: center; }
+  .bubble { width: 54px; height: 54px; border-radius: 50%; overflow: hidden; margin: 0 auto;
+            border: 3px solid #fff; background: #2e7d6b; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 8px 16px rgba(0,0,0,.35); transition: transform .15s, border-color .15s; }
+  .bubble img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .label { margin-top: 6px; font-size: 11px; color: #fff; background: rgba(16,22,32,.88);
+           padding: 2px 7px; border-radius: 9px; white-space: nowrap; }
+  .billboard:hover .bubble, .billboard.active .bubble { transform: translateY(-4px) scale(1.08); border-color: #ffcf5c; }
+  .billboard.active .label { background: #ffcf5c; color: #232a36; font-weight: 600; }
+  .center-mark { position: absolute; left: 50%; top: 50%; width: 32px; height: 32px;
+                 transform: translate(-50%,-50%); pointer-events: none; z-index: 3; }
+  .center-mark::before, .center-mark::after { content:""; position:absolute; background:rgba(46,125,107,.55); }
+  .center-mark::before { left:50%; top:0; width:1px; height:100%; }
+  .center-mark::after { top:50%; left:0; height:1px; width:100%; }
+  .zoom { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+  .zoom button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid #b7c9df;
+                 background: rgba(255,255,255,.94); color: #1f4e78; font-size: 19px; cursor: pointer; }
+  .stat { position: absolute; left: 12px; top: 12px; z-index: 4; font-size: 12px; color: #1f4e78;
+          background: rgba(255,255,255,.88); padding: 4px 9px; border-radius: 8px; }
+  .route-toggle { position: absolute; left: 12px; bottom: 12px; z-index: 4; font-size: 12px; }
+  .card { position: absolute; left: 12px; right: 12px; bottom: 48px; display: none; z-index: 5;
+          background: rgba(255,255,255,.97); border: 1px solid #b7c9df; border-radius: 12px;
+          padding: 12px 14px; align-items: center; gap: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+  .card.show { display: flex; }
+  .card .avatar { width: 48px; height: 48px; border-radius: 50%; flex: 0 0 48px; object-fit: cover; }
+  .card .info { flex: 1; min-width: 0; }
+  .card .info h3 { margin: 0 0 4px; font-size: 15px; }
+  .card .info p { margin: 0; font-size: 13px; color: #555; }
+  .card .close { background: none; border: none; color: #666; font-size: 20px; cursor: pointer; align-self: flex-start; }
+  .dock { background: #f8fbff; border: 1px solid #dce7f3; border-radius: 10px; padding: 12px; }
+  .dock h3 { margin: 0 0 6px; font-size: 15px; color: #1f4e78; }
+  .dock-item { display: flex; align-items: center; gap: 8px; padding: 7px; margin-bottom: 7px;
+               background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; cursor: grab; user-select: none; }
+  .dock-item.unplaced { border-color: #2e7d6b; background: #effaf6; }
+  .dock-item img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex: 0 0 38px; }
+  .dock-item .dname { font-size: 12px; line-height: 1.3; flex: 1; }
+  .dock-item .dbadge { font-size: 10px; color: #2e7d6b; display: block; }
+  .dock-item button { font-size: 11px; padding: 2px 6px; }
+  .ghost { position: fixed; z-index: 9999; width: 54px; height: 54px; border-radius: 50%;
+           border: 3px solid #fff; box-shadow: 0 8px 20px rgba(0,0,0,.4); pointer-events: none;
+           transform: translate(-50%,-50%); }
+  .ghost img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .route-text { margin-top: 12px; font-size: 13px; color: #1f4e78; }
+</style>
+
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+{% if error %}<p style="color:#c0392b;">{{ error }}</p>{% endif %}
+{% if saved %}<p style="color:#2e7d6b;">{{ saved }}</p>{% endif %}
+
+<div class="map-layout">
+  <div>
+    <div id="viewport">
+      <div id="world">
+        <img id="mapImg" alt="План музея / 博物馆平面图">
+        <svg id="routeLayer" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg>
+      </div>
+      <div class="center-mark"></div>
+      <div class="stat" id="stat">47° · 70%</div>
+      <div class="zoom">
+        <button id="btnIn" title="Приблизить / 放大">+</button>
+        <button id="btnOut" title="Отдалить / 缩小">−</button>
+        <button id="btnReset" title="Сброс / 复位">⌂</button>
+      </div>
+      <button class="route-toggle btn btn-light" id="btnRoute">&#128737; Скрыть маршрут / 隐藏路线</button>
+      <div class="card" id="card">
+        <img class="avatar" id="cardAvatar" alt="">
+        <div class="info"><h3 id="cardName"></h3><p id="cardDesc"></p><p id="cardLink"></p></div>
+        <button class="close" id="cardClose">×</button>
+      </div>
+    </div>
+
+    <div class="route-text" id="routeText">{% if route %}Автомаршрут / 自动路线: {% for s in route %}{{ s.name }}{% if not forloop.last %} → {% endif %}{% endfor %}{% else %}Разместите аватары залов, чтобы построить маршрут / 放置展馆头像后自动生成路线{% endif %}</div>
+    <div style="margin-top:10px;">
+      {% for feature in features %}<span class="tag">{{ feature }}</span>{% endfor %}
+    </div>
+  </div>
+
+  <div class="dock">
+    <h3>&#128100; Аватары залов / 展馆头像</h3>
+    {% if is_staff %}
+    <p class="note" style="font-size:12px;">
+      Перетащите аватар на карту — маршрут построится автоматически. Тяните табличку по карте, чтобы изменить позицию.
+      / 将头像拖到地图上即可放置，路线自动生成；拖动地图上的立牌可调整位置。
+    </p>
+    {% for h in dock %}
+    <div class="dock-item unplaced" data-hall="{{ h.hallId }}" data-name="{{ h.name }}" data-avatar="{{ h.avatar }}">
+      <img src="{{ h.avatar }}" alt="">
+      <div class="dname">{{ h.name }}<span class="dbadge">Перетащите на карту / 拖入地图</span></div>
+    </div>
+    {% empty %}
+    <p class="note" style="font-size:12px;">Все аватары размещены / 所有头像均已放置</p>
+    {% endfor %}
+    {% for h in markers %}
+    <div class="dock-item" data-placed="{{ h.hallId }}">
+      <img src="{{ h.avatar }}" alt="">
+      <div class="dname">{{ h.name }}<span class="dbadge">На карте / 已放置 ({{ h.x }}%, {{ h.y }}%)</span></div>
+      <form method="post" action="{% url 'map' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="unplace_marker">
+        <input type="hidden" name="hall_id" value="{{ h.hallId }}">
+        <button type="submit" class="btn btn-light" title="Вернуть в панель / 移回待放区">↩</button>
+      </form>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="note" style="font-size:12px;">Аватары залов стоят вертикально на карте; маршрут строится автоматически. / 展馆头像垂直于地图斜面，路线自动显示。</p>
+    {% for h in markers %}
+    <div class="dock-item"><img src="{{ h.avatar }}" alt=""><div class="dname">{{ h.name }}</div></div>
+    {% endfor %}
+    {% endif %}
+  </div>
+</div>
+
+{{ markers|json_script:"markers-data" }}
+{{ dock|json_script:"dock-data" }}
+<script>
+const HALLS = JSON.parse(document.getElementById('markers-data').textContent);
+const DOCK = JSON.parse(document.getElementById('dock-data').textContent);
+const IS_STAFF = {{ is_staff|yesno:"true,false" }};
+{% if is_staff %}
+const CSRF = '{{ csrf_token }}';
+const MAP_URL = '{% url "map" %}';
+{% endif %}
+const TILT = 47, PERSPECTIVE = 1400, WORLD_W = 1000, WORLD_H = 700;
+const ENTRANCE = { x: 50, y: 92, name: 'Вход / 入口' };
+let zoom = 0.7, tx = 0, ty = 0, showRoute = true;
+
+const viewport = document.getElementById('viewport');
+const world = document.getElementById('world');
+const mapImg = document.getElementById('mapImg');
+const routeLayer = document.getElementById('routeLayer');
+const card = document.getElementById('card');
+mapImg.src = '{% static "museums/img/default_hall.png" %}';
+
+function buildRoute(list) {
+  const stops = [{ name: ENTRANCE.name, x: ENTRANCE.x, y: ENTRANCE.y, entrance: true }];
+  const remaining = list.slice();
+  let cur = { x: ENTRANCE.x, y: ENTRANCE.y };
+  while (remaining.length) {
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const d = Math.pow(remaining[i].x - cur.x, 2) + Math.pow(remaining[i].y - cur.y, 2);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    cur = remaining.splice(best, 1)[0];
+    stops.push(cur);
+  }
+  return stops;
+}
+
+function toSvg(x, y) { return { x: x * 10, y: y * 7 }; }
+
+function drawRoute(list) {
+  routeLayer.innerHTML = '';
+  const text = document.getElementById('routeText');
+  if (!showRoute || list.length === 0) {
+    text.textContent = list.length ? 'Маршрут скрыт / 路线已隐藏' : 'Разместите аватары залов, чтобы построить маршрут / 放置展馆头像后自动生成路线';
+    return;
+  }
+  const stops = buildRoute(list);
+  const pts = stops.map(s => { const p = toSvg(s.x, s.y); return p.x + ',' + p.y; }).join(' ');
+  const ns = 'http://www.w3.org/2000/svg';
+  const line = document.createElementNS(ns, 'polyline');
+  line.setAttribute('points', pts);
+  line.setAttribute('class', 'route-line');
+  routeLayer.appendChild(line);
+  stops.forEach((s, i) => {
+    const p = toSvg(s.x, s.y);
+    const c = document.createElementNS(ns, 'circle');
+    c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', i === 0 ? 13 : 11);
+    c.setAttribute('class', 'route-dot');
+    routeLayer.appendChild(c);
+    const t = document.createElementNS(ns, 'text');
+    t.setAttribute('x', p.x); t.setAttribute('y', p.y);
+    t.setAttribute('class', 'route-num');
+    t.textContent = i === 0 ? '▶' : String(i);
+    routeLayer.appendChild(t);
+  });
+  text.textContent = 'Автомаршрут / 自动路线: ' + stops.map(s => s.name).join(' → ');
+}
+
+function screenToMap(clientX, clientY) {
+  const r = viewport.getBoundingClientRect();
+  const sx = clientX - r.left - r.width / 2 - tx;
+  const sy = clientY - r.top - r.height / 2 - ty;
+  const rad = TILT * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
+  const denom = c * PERSPECTIVE + sy * s;
+  if (Math.abs(denom) < 1) return { x: 50, y: 50 };
+  const v = sy * PERSPECTIVE / (zoom * denom);
+  const factor = PERSPECTIVE / (PERSPECTIVE - v * zoom * s);
+  const u = sx / (zoom * factor);
+  const x = Math.round(Math.max(5, Math.min(95, (u / WORLD_W + 0.5) * 100)));
+  const y = Math.round(Math.max(5, Math.min(95, (v / WORLD_H + 0.5) * 100)));
+  return { x, y };
+}
+
+function apply() {
+  world.style.transform = 'translate(' + tx + 'px,' + ty + 'px) rotateX(' + TILT + 'deg) scale3d(' + zoom + ',' + zoom + ',' + zoom + ')';
+  // 头像与文字垂直于地图斜面（相对斜面旋转 90°），不随缩放改变
+  world.querySelectorAll('.billboard').forEach(b => { b.style.transform = 'rotateX(-90deg)'; });
+  document.getElementById('stat').textContent = '47° · ' + Math.round(zoom * 100) + '%';
+}
+
+function renderHalls(list) {
+  world.querySelectorAll('.anchor').forEach(n => n.remove());
+  list.forEach(h => {
+    const anchor = document.createElement('div');
+    anchor.className = 'anchor';
+    anchor.dataset.hall = h.hallId;
+    anchor.style.left = h.x + '%';
+    anchor.style.top = h.y + '%';
+    const ground = document.createElement('div'); ground.className = 'ground';
+    const board = document.createElement('div'); board.className = 'billboard' + (IS_STAFF ? ' staff' : '');
+    const pole = document.createElement('div'); pole.className = 'pole';
+    const plate = document.createElement('div'); plate.className = 'plate';
+    const bubble = document.createElement('div'); bubble.className = 'bubble';
+    const img = document.createElement('img'); img.src = h.avatar; img.alt = h.name;
+    bubble.appendChild(img);
+    const label = document.createElement('div'); label.className = 'label'; label.textContent = h.name;
+    plate.appendChild(bubble); plate.appendChild(label);
+    board.appendChild(pole); board.appendChild(plate);
+    anchor.appendChild(ground); anchor.appendChild(board);
+    board.addEventListener('pointerdown', e => startBoardDrag(e, h, anchor));
+    world.appendChild(anchor);
+  });
+  apply();
+  drawRoute(list);
+}
+
+function showCard(h) {
+  document.getElementById('cardAvatar').src = h.avatar;
+  document.getElementById('cardName').textContent = h.name;
+  document.getElementById('cardDesc').textContent = h.desc || '';
+  const link = document.getElementById('cardLink');
+  link.innerHTML = '';
+  if (h.url) {
+    const a = document.createElement('a'); a.href = h.url; a.textContent = 'Подробнее / 详情 →';
+    link.appendChild(a);
+  }
+  card.classList.add('show');
+}
+function hideCard() { card.classList.remove('show'); }
+document.getElementById('cardClose').addEventListener('click', hideCard);
+
+{% if is_staff %}
+function saveMarker(hallId, x, y) {
+  const body = new URLSearchParams();
+  body.append('action', 'place_marker');
+  body.append('hall_id', hallId);
+  body.append('x', x); body.append('y', y);
+  body.append('csrfmiddlewaretoken', CSRF);
+  fetch(MAP_URL, { method: 'POST', body: body, credentials: 'same-origin' })
+    .then(() => { location.reload(); });
+}
+
+// 拖入头像：从右侧头像面板拖到地图任意位置
+let dockDrag = null;
+document.querySelectorAll('.dock-item.unplaced').forEach(item => {
+  item.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const ghost = document.createElement('div'); ghost.className = 'ghost';
+    const im = document.createElement('img'); im.src = item.dataset.avatar;
+    ghost.appendChild(im); document.body.appendChild(ghost);
+    dockDrag = { hallId: item.dataset.hall, ghost: ghost };
+    moveGhost(e);
+    window.addEventListener('pointermove', onDockMove);
+    window.addEventListener('pointerup', onDockUp);
+  });
+});
+function moveGhost(e) {
+  if (!dockDrag) return;
+  dockDrag.ghost.style.left = e.clientX + 'px';
+  dockDrag.ghost.style.top = e.clientY + 'px';
+  const r = viewport.getBoundingClientRect();
+  const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  viewport.classList.toggle('drop-ready', inside);
+}
+function onDockMove(e) { moveGhost(e); }
+function onDockUp(e) {
+  if (!dockDrag) return;
+  const r = viewport.getBoundingClientRect();
+  const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  const hallId = dockDrag.hallId;
+  dockDrag.ghost.remove(); dockDrag = null;
+  viewport.classList.remove('drop-ready');
+  window.removeEventListener('pointermove', onDockMove);
+  window.removeEventListener('pointerup', onDockUp);
+  if (inside) { const p = screenToMap(e.clientX, e.clientY); saveMarker(hallId, p.x, p.y); }
+}
+{% else %}
+function saveMarker() {}
+let dockDrag = null;
+{% endif %}
+
+// 拖动地图上已有立牌调整位置；未拖动则点击查看详情
+let boardDrag = null;
+function startBoardDrag(e, h, anchor) {
+  e.stopPropagation();
+  boardDrag = { hall: h, anchor: anchor, startX: e.clientX, startY: e.clientY, moved: false };
+  window.addEventListener('pointermove', onBoardMove);
+  window.addEventListener('pointerup', onBoardUp);
+}
+function onBoardMove(e) {
+  if (!boardDrag) return;
+  if (Math.abs(e.clientX - boardDrag.startX) + Math.abs(e.clientY - boardDrag.startY) > 6) {
+    boardDrag.moved = true;
+  }
+  if (boardDrag.moved && IS_STAFF) {
+    const p = screenToMap(e.clientX, e.clientY);
+    boardDrag.anchor.style.left = p.x + '%';
+    boardDrag.anchor.style.top = p.y + '%';
+    const updated = HALLS.map(x => x.hallId === boardDrag.hall.hallId ? Object.assign({}, x, p) : x);
+    drawRoute(updated);
+  }
+}
+function onBoardUp(e) {
+  if (!boardDrag) return;
+  const d = boardDrag; boardDrag = null;
+  window.removeEventListener('pointermove', onBoardMove);
+  window.removeEventListener('pointerup', onBoardUp);
+  if (d.moved && IS_STAFF) {
+    const p = screenToMap(e.clientX, e.clientY);
+    saveMarker(d.hall.hallId, p.x, p.y);
+  } else {
+    document.querySelectorAll('.billboard').forEach(b => b.classList.remove('active'));
+    d.anchor.querySelector('.billboard').classList.add('active');
+    showCard(d.hall);
+  }
+}
+
+// 固定 47° 下的平移与光标处缩放
+function zoomAt(next, px, py) {
+  next = Math.max(0.35, Math.min(4, next));
+  const ratio = next / zoom;
+  tx = px + (tx - px) * ratio;
+  ty = py + (ty - py) * ratio;
+  zoom = next;
+  apply();
+}
+function relPos(clientX, clientY) {
+  const r = viewport.getBoundingClientRect();
+  return { x: clientX - r.left - r.width / 2, y: clientY - r.top - r.height / 2 };
+}
+viewport.addEventListener('wheel', e => {
+  e.preventDefault();
+  const p = relPos(e.clientX, e.clientY);
+  zoomAt(zoom * (e.deltaY < 0 ? 1.12 : 0.89), p.x, p.y);
+}, { passive: false });
+
+const pts = new Map();
+let dragging = false, startX = 0, startY = 0, startTx = 0, startTy = 0;
+viewport.addEventListener('pointerdown', e => {
+  if (dockDrag || boardDrag) return;
+  viewport.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) {
+    dragging = true; startX = e.clientX; startY = e.clientY; startTx = tx; startTy = ty;
+    viewport.classList.add('grabbing');
+  }
+});
+viewport.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1 && dragging) {
+    tx = startTx + e.clientX - startX; ty = startTy + e.clientY - startY;
+    apply();
+  }
+});
+function endPt(e) {
+  pts.delete(e.pointerId);
+  if (pts.size === 0) { dragging = false; viewport.classList.remove('grabbing'); }
+}
+viewport.addEventListener('pointerup', endPt);
+viewport.addEventListener('pointercancel', endPt);
+
+document.getElementById('btnIn').addEventListener('click', () => zoomAt(zoom * 1.2, 0, 0));
+document.getElementById('btnOut').addEventListener('click', () => zoomAt(zoom / 1.2, 0, 0));
+document.getElementById('btnReset').addEventListener('click', () => { hideCard(); zoom = 0.7; tx = 0; ty = 0; apply(); });
+document.getElementById('btnRoute').addEventListener('click', () => {
+  showRoute = !showRoute;
+  document.getElementById('btnRoute').textContent = showRoute ? '🛡 Скрыть маршрут / 隐藏路线' : '🛡 Показать маршрут / 显示路线';
+  drawRoute(HALLS);
+});
+
+renderHalls(HALLS);
+</script>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "museums/management_base.html" %}
+
+{% block management_content %}
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+<div class="stats">
+  <div class="stat"><b>{{ orders_total }}</b>&#128203; Всего заказов / 订单总数</div>
+  <div class="stat"><b>{{ orders_created }}</b>&#128203; Ожидают подтверждения / 待确认</div>
+  <div class="stat"><b>{{ orders_confirmed }}</b>&#9989; Подтверждено / 已确认</div>
+  <div class="stat"><b>{{ orders_cancelled }}</b>&#10060; Отменено / 已取消</div>
+  <div class="stat"><b>{{ orders_rejected }}</b>&#8630; Возвращено / 已退回</div>
+  <div class="stat"><b>{{ tickets_sold }}</b>&#127915; Продано билетов / 售出票数</div>
+  <div class="stat"><b>{{ paid_amount }}</b>&#128176; Сумма оплат / 支付总额</div>
+  <div class="stat"><b>{{ exhibitions_total }}</b>&#127897; Выставок / 展览数</div>
+  <div class="stat"><b>{{ exhibits_total }}</b>&#127896; Экспонатов / 展品数</div>
+  <div class="stat"><b>{{ tickets_total }}</b>&#127890; Типов билетов / 票种数</div>
+  <div class="stat"><b>{{ payments_total }}</b>&#128181; Платежей / 支付记录数</div>
+  <div class="stat"><b>{{ reviews_total }}</b>&#9733; Отзывов / 评价数</div>
+</div>
+
+<h2>Популярные залы / 热门展厅</h2>
+<table>
+  <tr><th>&#127978; Зал / 展厅</th><th>&#128203; Заказов / 订单数</th></tr>
+  {% for name, count in by_hall %}
+  <tr><td>{{ name }}</td><td>{{ count }}</td></tr>
+  {% empty %}
+  <tr><td colspan="2">Пока нет заказов / 暂无订单</td></tr>
+  {% endfor %}
+</table>
+
+<h2>Выставки / 展览统计</h2>
+<table>
+  <tr><th>&#127897; Выставка / 展览</th><th>&#128203; Заказов / 订单数</th></tr>
+  {% for name, count in by_exhibition %}
+  <tr><td>{{ name }}</td><td>{{ count }}</td></tr>
+  {% empty %}
+  <tr><td colspan="2">Пока нет заказов по выставкам / 暂无关联展览的订单</td></tr>
+  {% endfor %}
+</table>
+
+<h2>Продажи по типам билетов / 按票种统计</h2>
+<table>
+  <tr><th>&#127890; Тип / 票种</th><th>&#127915; Билетов / 票数</th></tr>
+  {% for name, count in by_ticket_type %}
+  <tr><td>{{ name }}</td><td>{{ count }}</td></tr>
+  {% empty %}
+  <tr><td colspan="2">Пока нет продаж / 暂无售票记录</td></tr>
+  {% endfor %}
+</table>
+
+<p class="note" style="margin-top:16px;">Все показатели рассчитываются из таблиц SQLite при каждом запросе. / 所有指标均在每次请求时从 SQLite 实时计算。</p>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "museums/base.html" %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="note">{{ description }}</p>
+
+<div class="card" style="max-width:520px;">
+  <p><b>&#128100; Логин / 账号:</b> {{ user.username }}</p>
+  <p><b>&#128101; Роль / 角色:</b>
+    <span class="badge">
+      {% if user.profile.role == 'admin' %}Администратор / 管理员
+      {% elif user.profile.role == 'staff' %}Сотрудник музея / 博物馆员工
+      {% else %}Посетитель / 游客{% endif %}
+    </span>
+  </p>
+  <p><b>&#128222; Телефон / 电话:</b> {{ user.profile.phone|default:"&mdash;" }}</p>
+</div>
+
+<h2>Мои действия / 我的操作</h2>
+<div class="grid">
+  <div class="card">
+    <h3>&#128203; Мои заказы / 我的订单</h3>
+    <p>Посмотреть все мои заказы. / 查看我的全部订单。</p>
+    <a class="btn" href="/orders/">Открыть / 进入</a>
+  </div>
+  <div class="card">
+    <h3>&#128506; Карта / 地图</h3>
+    <p>Найти зал на интерактивной карте. / 在互动地图上查找展厅。</p>
+    <a class="btn" href="/map/">Открыть / 进入</a>
+  </div>
+</div>
+
+<p style="margin-top:18px;"><a class="btn btn-light" href="/login/">&#128275; Выйти / 退出登录</a></p>
+{% endblock %}
