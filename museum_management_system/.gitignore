@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.sqlite3
+.venv/
+env/
+.DS_Store
+
+# Android / Gradle build outputs
+android_client/.gradle/
+android_client/.idea/
+android_client/local.properties
+android_client/build/
+android_client/app/build/
