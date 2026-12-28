@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+        <TextView android:id="@+id/tvWelcome" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textSize="20sp"
+            android:textStyle="bold" android:layout_marginBottom="6dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Система управления историческим музеем / 历史博物馆管理系统"
+            android:textSize="14sp" android:layout_marginBottom="24dp" />
+        <Button android:id="@+id/btnExhibitions" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Выставки / 推荐展览与票种" />
+        <Button android:id="@+id/btnHalls" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Залы / 展厅列表" />
+        <Button android:id="@+id/btnExhibits" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Экспонаты / 全部展品" />
+        <Button android:id="@+id/btnOrder" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Купить билет / 购票下单" />
+        <Button android:id="@+id/btnOrders" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Мои заказы / 我的订单" />
+        <Button android:id="@+id/btnMap" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="3D-карта залов / 互动立体地图" />
+        <Button android:id="@+id/btnProfile" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Профиль / 个人资料" />
+        <Button android:id="@+id/btnLogout" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:text="Выйти / 退出登录"
+            android:layout_marginTop="20dp" />
+    </LinearLayout>
+</ScrollView>

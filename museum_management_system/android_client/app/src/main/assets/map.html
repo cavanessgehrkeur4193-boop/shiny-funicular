@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>博物馆 3D 俯瞰地图</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+         background: #121821; color: #eef2f7; }
+  .app { max-width: 980px; margin: 0 auto; padding: 14px; }
+
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; flex-wrap:wrap; }
+  .title { font-size:18px; font-weight:600; }
+  .title small { display:block; font-size:12px; font-weight:400; color:#93a1b5; margin-top:3px; }
+  .tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .tools button { background:#243044; color:#eef2f7; border:1px solid #35455e; border-radius:8px;
+                  padding:7px 12px; font-size:13px; cursor:pointer; }
+  .tools button:hover { background:#2e3d55; }
+
+  /* 透视容器：固定 47° 的伪 3D 相机 */
+  #viewport { position:relative; width:100%; height:min(72vh, 620px); overflow:hidden;
+              background:radial-gradient(ellipse at 50% 40%, #2a3446 0%, #161d28 70%);
+              border:1px solid #35455e; border-radius:14px;
+              perspective:1400px; perspective-origin:50% 50%; touch-action:none; cursor:grab; }
+  #viewport.grabbing { cursor:grabbing; }
+
+  #world { position:absolute; left:50%; top:50%; width:1000px; height:700px;
+           margin-left:-500px; margin-top:-350px; transform-style:preserve-3d;
+           transform-origin:50% 50%; will-change:transform; }
+  #mapImg { width:100%; height:100%; display:block; border-radius:6px;
+            box-shadow:0 30px 60px rgba(0,0,0,.55); -webkit-user-drag:none; }
+  #routeLayer { position:absolute; left:0; top:0; width:100%; height:100%;
+                pointer-events:none; overflow:visible; }
+  .route-line { fill:none; stroke:#ffcf5c; stroke-width:4; stroke-linecap:round;
+                stroke-linejoin:round; stroke-dasharray:10 8; filter:drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+  .route-dot { fill:#1a2230; stroke:#ffcf5c; stroke-width:3; }
+  .route-num { fill:#ffcf5c; font-size:15px; font-weight:bold; text-anchor:middle; dominant-baseline:central; }
+  #world::after { content:""; position:absolute; left:0; right:0; bottom:-14px; height:14px;
+                  background:linear-gradient(#3a4759,#202a38); border-radius:0 0 8px 8px;
+                  transform:translateZ(-2px); }
+
+  .anchor { position:absolute; width:0; height:0; transform:translate(-50%,-50%);
+            transform-style:preserve-3d; }
+  .ground { position:absolute; left:-24px; top:-8px; width:48px; height:16px; border-radius:50%;
+            background:radial-gradient(ellipse, rgba(0,0,0,.6), rgba(0,0,0,0) 70%); pointer-events:none; }
+  .billboard { position:absolute; left:0; bottom:0; transform-origin:bottom center;
+               transform-style:preserve-3d; cursor:pointer; }
+  .pole { position:absolute; left:-2px; bottom:0; width:4px; height:30px;
+          background:linear-gradient(90deg,#7b8798,#eef3fa 45%,#66717f); border-radius:2px; }
+  .plate { position:absolute; left:-30px; bottom:28px; width:60px; text-align:center; }
+  .bubble { width:52px; height:52px; border-radius:50%; overflow:hidden; margin:0 auto;
+            border:3px solid #fff; background:#456; display:flex; align-items:center; justify-content:center;
+            font-size:24px; color:#fff; box-shadow:0 10px 20px rgba(0,0,0,.5), inset 0 -6px 10px rgba(0,0,0,.2);
+            transition:transform .15s, border-color .15s; }
+  .bubble img { width:100%; height:100%; object-fit:cover; }
+  .label { margin-top:6px; font-size:12px; color:#fff; background:rgba(16,22,32,.85);
+           padding:2px 8px; border-radius:10px; white-space:nowrap; box-shadow:0 3px 8px rgba(0,0,0,.4); }
+  .billboard:hover .bubble, .billboard.active .bubble { transform:translateY(-4px) scale(1.1); border-color:#ffcf5c; }
+  .billboard.active .label { background:#ffcf5c; color:#232a36; font-weight:600; }
+
+  /* 视口中心参照点（屏幕正中，固定） */
+  .center-mark { position:absolute; left:50%; top:50%; width:40px; height:40px; transform:translate(-50%,-50%);
+                 pointer-events:none; z-index:3; }
+  .center-mark .dot { position:absolute; left:50%; top:50%; width:6px; height:6px; border-radius:50%;
+                      background:rgba(255,207,92,.8); transform:translate(-50%,-50%); }
+
+  .zoom { position:absolute; right:12px; top:12px; display:flex; flex-direction:column; gap:6px; z-index:4; }
+  .zoom button { width:38px; height:38px; border-radius:8px; border:1px solid #35455e;
+                 background:rgba(36,48,68,.92); color:#fff; font-size:20px; cursor:pointer; }
+
+  .card { position:absolute; left:12px; right:12px; bottom:12px; display:none; z-index:5;
+          background:rgba(18,24,34,.95); border:1px solid #3a4a63; border-radius:12px;
+          padding:14px; align-items:center; gap:14px; }
+  .card.show { display:flex; }
+  .card .avatar { width:56px; height:56px; border-radius:50%; flex:0 0 56px; object-fit:cover;
+                  background:#456; display:flex; align-items:center; justify-content:center; font-size:26px; }
+  .card .info { flex:1; min-width:0; }
+  .card .info h3 { margin:0 0 4px; font-size:16px; }
+  .card .info p { margin:0; font-size:13px; color:#b9c6d8; line-height:1.5; }
+  .card .close { background:none; border:none; color:#93a1b5; font-size:22px; cursor:pointer; align-self:flex-start; }
+
+  .tip { margin-top:10px; font-size:12px; color:#93a1b5; line-height:1.7; }
+  .tip code { background:#243044; padding:1px 5px; border-radius:4px; color:#ffcf5c; }
+  .stat { position:absolute; left:12px; top:12px; z-index:4; font-size:12px; color:#c8d3e2;
+          background:rgba(18,24,34,.7); padding:4px 9px; border-radius:8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title">历史博物馆 · 伪 3D 俯瞰地图
+      <small>固定 47° 立体地图 · 光标处缩放任意角落 · 头像文字立起</small>
+    </div>
+    <div class="tools">
+      <button id="btnIn">放大 +</button>
+      <button id="btnOut">缩小 −</button>
+      <button id="btnRoute">路线 / Маршрут</button>
+      <button id="btnReset">复位</button>
+    </div>
+  </header>
+
+  <div id="viewport">
+    <div id="world">
+      <img id="mapImg" alt="地图底图">
+      <svg id="routeLayer" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <!-- 站立头像由脚本生成 -->
+    </div>
+    <div class="center-mark"><div class="dot"></div></div>
+    <div class="stat" id="stat">缩放 70% · 倾斜 47°</div>
+    <div class="zoom">
+      <button id="btnIn2" title="放大">+</button>
+      <button id="btnOut2" title="缩小">−</button>
+    </div>
+    <div class="card" id="card">
+      <div class="avatar" id="cardAvatar"></div>
+      <div class="info"><h3 id="cardName"></h3><p id="cardDesc"></p></div>
+      <button class="close" id="cardClose">×</button>
+    </div>
+  </div>
+
+  <div class="tip">
+    地图固定 47° 倾斜模拟 3D。<b>把光标放到地图任意角落滚动滚轮即可就地放大/缩小</b>，双指捏合同理；拖动可平移到别的角落。头像和文字垂直于地图斜面立起（相对斜面旋转 90°）。点击立牌查看介绍。<br>
+    换底图：把图片放到同目录，改脚本里的 <code>CONFIG.image</code>；换头像：改 <code>CONFIG.halls</code> 的 <code>x</code>/<code>y</code>（图片百分比位置）、<code>avatar</code>（头像路径）。
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   只需改这里：底图路径 + 场馆标记数据
+   ============================================================ */
+const CONFIG = {
+  image: '',   // 底图路径，留空用内置示意图，例如 'hubei-museum-map.png'
+  halls: [
+    { name:'古代文明展厅', x:21, y:20, emoji:'🏛️', color:'#2e7d6b', desc:'展示史前至先秦文物，含青铜器、玉器与陶器精品。' },
+    { name:'青铜器展厅',   x:79, y:20, emoji:'⚱️', color:'#8d6e3c', desc:'馆藏曾侯乙编钟、越王勾践剑等镇馆之宝。' },
+    { name:'瓷器展厅',     x:21, y:74, emoji:'🏺', color:'#3f6fa8', desc:'系统陈列中国历代瓷器，含元青花与明清官窑。' },
+    { name:'书画展厅',     x:79, y:74, emoji:'🎨', color:'#a24b6b', desc:'展出历代书画真迹，配合数字互动屏鉴赏细节。' },
+    { name:'中庭服务台',   x:50, y:49, emoji:'ℹ️', color:'#4b5566', desc:'提供咨询、导览器租借与人工讲解服务。' },
+    { name:'参观入口',     x:50, y:92, emoji:'🚪', color:'#c0392b', desc:'安检与检票入口，扫码入园。' }
+  ]
+};
+
+/* 内置示意底图（无自己的图片时用于演示） */
+const DEMO_MAP = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="700" viewBox="0 0 1000 700">
+  <rect width="1000" height="700" fill="#eee7d6"/>
+  <rect x="20" y="20" width="960" height="660" rx="18" fill="#fffaf0" stroke="#c3ad80" stroke-width="3"/>
+  <rect x="400" y="250" width="200" height="180" rx="12" fill="#e7d9b8" stroke="#c3ad80" stroke-width="2"/>
+  <text x="500" y="340" font-size="24" text-anchor="middle" fill="#6b5b3a" font-family="sans-serif">中 庭</text>
+  <text x="500" y="372" font-size="14" text-anchor="middle" fill="#8a7a55" font-family="sans-serif">大厅</text>
+  <rect x="60" y="60" width="300" height="160" rx="10" fill="#dcebe3" stroke="#7fa394" stroke-width="2"/>
+  <text x="210" y="150" font-size="20" text-anchor="middle" fill="#37594d" font-family="sans-serif">古代文明展厅</text>
+  <rect x="640" y="60" width="300" height="160" rx="10" fill="#efe3c8" stroke="#b89a5e" stroke-width="2"/>
+  <text x="790" y="150" font-size="20" text-anchor="middle" fill="#6e5727" font-family="sans-serif">青铜器展厅</text>
+  <rect x="60" y="480" width="300" height="150" rx="10" fill="#dbe6f2" stroke="#7f9ab4" stroke-width="2"/>
+  <text x="210" y="565" font-size="20" text-anchor="middle" fill="#355275" font-family="sans-serif">瓷器展厅</text>
+  <rect x="640" y="480" width="300" height="150" rx="10" fill="#f0dce6" stroke="#b87f9a" stroke-width="2"/>
+  <text x="790" y="565" font-size="20" text-anchor="middle" fill="#6e3550" font-family="sans-serif">书画展厅</text>
+  <rect x="430" y="630" width="140" height="40" rx="8" fill="#f3c9c2" stroke="#c0392b" stroke-width="2"/>
+  <text x="500" y="658" font-size="18" text-anchor="middle" fill="#8b2b20" font-family="sans-serif">入口</text>
+  <line x1="360" y1="140" x2="400" y2="140" stroke="#c3ad80" stroke-width="2"/>
+  <line x1="600" y1="140" x2="640" y2="140" stroke="#c3ad80" stroke-width="2"/>
+  <line x1="360" y1="555" x2="400" y2="555" stroke="#c3ad80" stroke-width="2"/>
+  <line x1="600" y1="555" x2="640" y2="555" stroke="#c3ad80" stroke-width="2"/>
+  <text x="500" y="45" font-size="15" text-anchor="middle" fill="#9a8a68" font-family="sans-serif">湖北博物馆 · 一层平面图（示意）</text>
+</svg>`);
+
+/* ============================================================
+   通用逻辑
+   ============================================================ */
+const viewport = document.getElementById('viewport');
+const world = document.getElementById('world');
+const mapImg = document.getElementById('mapImg');
+const routeLayer = document.getElementById('routeLayer');
+const card = document.getElementById('card');
+const TILT = 47;                 // 固定倾斜角
+const ENTRANCE = { x: 50, y: 92, name: 'Вход / 入口' };
+let zoom = 0.7, tx = 0, ty = 0;  // 缩放 + 平移（平移量以视口中心为原点，屏幕像素）
+let showRoute = true;
+
+mapImg.src = CONFIG.image || DEMO_MAP;
+
+// 自动参观路线：从入口出发，按最近邻依次经过已放置的展馆头像
+function buildRoute(list) {
+  const stops = [{ name: ENTRANCE.name, x: ENTRANCE.x, y: ENTRANCE.y, entrance: true }];
+  const remaining = list.slice();
+  let cur = { x: ENTRANCE.x, y: ENTRANCE.y };
+  while (remaining.length) {
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const d = Math.pow(remaining[i].x - cur.x, 2) + Math.pow(remaining[i].y - cur.y, 2);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    cur = remaining.splice(best, 1)[0];
+    stops.push(cur);
+  }
+  return stops;
+}
+function drawRoute(list) {
+  routeLayer.innerHTML = '';
+  if (!showRoute || !list.length) return;
+  const ns = 'http://www.w3.org/2000/svg';
+  const stops = buildRoute(list);
+  const pts = stops.map(s => (s.x * 10) + ',' + (s.y * 7)).join(' ');
+  const line = document.createElementNS(ns, 'polyline');
+  line.setAttribute('points', pts);
+  line.setAttribute('class', 'route-line');
+  routeLayer.appendChild(line);
+  stops.forEach((s, i) => {
+    const c = document.createElementNS(ns, 'circle');
+    c.setAttribute('cx', s.x * 10); c.setAttribute('cy', s.y * 7);
+    c.setAttribute('r', i === 0 ? 13 : 11);
+    c.setAttribute('class', 'route-dot');
+    routeLayer.appendChild(c);
+    const t = document.createElementNS(ns, 'text');
+    t.setAttribute('x', s.x * 10); t.setAttribute('y', s.y * 7);
+    t.setAttribute('class', 'route-num');
+    t.textContent = i === 0 ? '▶' : String(i);
+    routeLayer.appendChild(t);
+  });
+}
+
+// 生成站立头像（反向旋转抵消倾斜，始终竖直）
+function renderHalls() {
+  world.querySelectorAll('.anchor').forEach(n => n.remove());
+  CONFIG.halls.forEach((h) => {
+  const anchor = document.createElement('div');
+  anchor.className = 'anchor';
+  anchor.style.left = h.x + '%';
+  anchor.style.top = h.y + '%';
+  const ground = document.createElement('div'); ground.className = 'ground';
+  const board = document.createElement('div'); board.className = 'billboard';
+  const pole = document.createElement('div'); pole.className = 'pole';
+  const plate = document.createElement('div'); plate.className = 'plate';
+  const bubble = document.createElement('div'); bubble.className = 'bubble';
+  bubble.style.background = h.color || '#456';
+  if (h.avatar) {
+    const img = document.createElement('img'); img.src = h.avatar; img.alt = h.name;
+    bubble.appendChild(img);
+  } else {
+    bubble.textContent = h.emoji || '📍';
+  }
+  const label = document.createElement('div'); label.className = 'label'; label.textContent = h.name;
+  plate.appendChild(bubble); plate.appendChild(label);
+  board.appendChild(pole); board.appendChild(plate);
+  anchor.appendChild(ground); anchor.appendChild(board);
+  board.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (moved) return;
+    document.querySelectorAll('.billboard').forEach(b => b.classList.remove('active'));
+    board.classList.add('active');
+    showCard(h);
+    if (window.AndroidBridge && h.hallId) {
+      window.AndroidBridge.onHallClick(h.hallId, h.name || '');
+    }
+  });
+  world.appendChild(anchor);
+  });
+  drawRoute(CONFIG.halls);
+}
+window.setHalls = function(list) {
+  if (Array.isArray(list) && list.length) {
+    CONFIG.halls = list;
+    renderHalls();
+  }
+};
+window.setZoom = function(z) { zoom = z; tx = 0; ty = 0; apply(); };
+renderHalls();
+
+function showCard(h) {
+  const av = document.getElementById('cardAvatar');
+  av.style.background = h.color || '#456';
+  if (h.avatar) {
+    av.innerHTML = '<img src="' + h.avatar + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">';
+  } else {
+    av.textContent = h.emoji || '📍';
+  }
+  document.getElementById('cardName').textContent = h.name;
+  document.getElementById('cardDesc').textContent = h.desc || '';
+  card.classList.add('show');
+}
+function hideCard() {
+  card.classList.remove('show');
+  document.querySelectorAll('.billboard').forEach(b => b.classList.remove('active'));
+}
+document.getElementById('cardClose').addEventListener('click', hideCard);
+
+// 核心：固定倾斜 + 以任意点为焦点的缩放 + 平移
+function apply() {
+  world.style.transform = 'translate(' + tx + 'px,' + ty + 'px) rotateX(' + TILT + 'deg) scale3d(' + zoom + ',' + zoom + ',' + zoom + ')';
+  // 立牌相对地图斜面竖起 90°，使头像与文字垂直于斜面；
+  // 若只抵消倾斜(-TILT)，牌子会正对屏幕而不是立在斜面上。
+  document.querySelectorAll('.billboard').forEach(b => {
+    b.style.transform = 'rotateX(-90deg)';
+  });
+  document.getElementById('stat').textContent = '缩放 ' + Math.round(zoom * 100) + '% · 倾斜 ' + TILT + '°';
+}
+
+// 以屏幕点 (px,py)（相对视口中心）为焦点缩放
+function zoomAt(next, px, py) {
+  next = Math.max(0.35, Math.min(4, next));
+  const ratio = next / zoom;
+  tx = px + (tx - px) * ratio;
+  ty = py + (ty - py) * ratio;
+  zoom = next;
+  apply();
+}
+function relPos(clientX, clientY) {
+  if (!viewport) return { x: 0, y: 0 };   // 页面未就绪时保护，避免 WebView 报错
+  const r = viewport.getBoundingClientRect();
+  return { x: clientX - r.left - r.width / 2, y: clientY - r.top - r.height / 2 };
+}
+
+// 滚轮：以光标位置为焦点缩放
+viewport.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const p = relPos(e.clientX, e.clientY);
+  zoomAt(zoom * (e.deltaY < 0 ? 1.12 : 0.89), p.x, p.y);
+}, { passive: false });
+
+// 指针：单指拖动平移；双指捏合以中点为焦点缩放
+const pts = new Map();
+let dragging = false, moved = false, startX = 0, startY = 0, startTx = 0, startTy = 0;
+let pinchDist = 0, pinchZoom = 1, pinchFocus = { x: 0, y: 0 };
+
+viewport.addEventListener('pointerdown', (e) => {
+  viewport.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) {
+    dragging = true; moved = false;
+    startX = e.clientX; startY = e.clientY; startTx = tx; startTy = ty;
+    viewport.classList.add('grabbing');
+  } else if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    pinchZoom = zoom;
+    const mid = relPos((a.x + b.x) / 2, (a.y + b.y) / 2);
+    pinchFocus = mid;
+    dragging = false;
+  }
+});
+viewport.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1 && dragging) {
+    const dx = e.clientX - startX, dy = e.clientY - startY;
+    if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+    tx = startTx + dx; ty = startTy + dy;
+    apply();
+  } else if (pts.size === 2 && pinchDist > 0) {
+    const [a, b] = [...pts.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    zoomAt(pinchZoom * d / pinchDist, pinchFocus.x, pinchFocus.y);
+  }
+});
+function endPt(e) {
+  pts.delete(e.pointerId);
+  if (pts.size < 2) pinchDist = 0;
+  if (pts.size === 1) {
+    const p = [...pts.values()][0];
+    dragging = true; startX = p.x; startY = p.y; startTx = tx; startTy = ty;
+  } else if (pts.size === 0) {
+    dragging = false; viewport.classList.remove('grabbing');
+  }
+}
+viewport.addEventListener('pointerup', endPt);
+viewport.addEventListener('pointercancel', endPt);
+
+function reset() { hideCard(); zoom = 0.7; tx = 0; ty = 0; apply(); }
+document.getElementById('btnIn').addEventListener('click', () => zoomAt(zoom * 1.2, 0, 0));
+document.getElementById('btnOut').addEventListener('click', () => zoomAt(zoom / 1.2, 0, 0));
+document.getElementById('btnIn2').addEventListener('click', () => zoomAt(zoom * 1.2, 0, 0));
+document.getElementById('btnOut2').addEventListener('click', () => zoomAt(zoom / 1.2, 0, 0));
+document.getElementById('btnReset').addEventListener('click', reset);
+document.getElementById('btnRoute').addEventListener('click', () => {
+  showRoute = !showRoute;
+  drawRoute(CONFIG.halls);
+});
+apply();
+</script>
+</body>
+</html>
